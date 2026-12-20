@@ -14,36 +14,24 @@ export default function CliBuilder({ onToast }: CliBuilderProps) {
   const [readOnly, setReadOnly] = useState(true);
   const [copied, setCopied] = useState(false);
 
-  const getGeneratedCommand = () => {
-    if (mode === 'docker') {
-      let cmd = 'npx dbportal --docker';
-      if (port.trim()) cmd += ` --port ${port.trim()}`;
-      return cmd;
-    }
+  const file = envFile.trim();
+  const validPort = !port || (/^\d+$/.test(port) && Number(port) <= 65535);
+  const validFile = mode === 'docker' || !file || /^[a-zA-Z0-9_./\\][a-zA-Z0-9_./\\ :\-]*$/.test(file);
+  const command = [
+    'npx dbportal',
+    mode === 'docker' && '--docker',
+    port && '--port ' + port,
+    mode === 'npx' && file && file !== '.env' && '--env "' + file + '"',
+    mode === 'npx' && !readOnly && '--write',
+  ].filter(Boolean).join(' ');
 
-    let cmd = 'npx dbportal';
-    const flags: string[] = [];
-
-    if (port.trim() && port.trim() !== '4444') {
-      flags.push(`--port ${port.trim()}`);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(command);
+    } catch {
+      onToast('Clipboard unavailable. Select the command to copy it manually.');
+      return;
     }
-    if (envFile.trim() && envFile.trim() !== '.env') {
-      flags.push(`--env ${envFile.trim()}`);
-    }
-    if (readOnly) {
-      flags.push('--read-only');
-    }
-
-    if (flags.length > 0) {
-      cmd += ' ' + flags.join(' ');
-    }
-    return cmd;
-  };
-
-  const command = getGeneratedCommand();
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(command);
     setCopied(true);
     onToast(`Copied "${command}" to clipboard!`);
     setTimeout(() => setCopied(false), 2000);
@@ -103,7 +91,7 @@ export default function CliBuilder({ onToast }: CliBuilderProps) {
                 type="text"
                 value={port}
                 onChange={(e) => setPort(e.target.value)}
-                placeholder="4444 (Default)"
+                placeholder="Automatic (0-65535)"
                 className="w-full bg-[#080a11]/20 border border-[#1e2638]/60 rounded-lg px-4 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500/50 font-mono"
               />
             </div>
@@ -146,16 +134,17 @@ export default function CliBuilder({ onToast }: CliBuilderProps) {
                 <span className="flex items-center gap-2 font-semibold text-slate-300">
                   <IconTerminal2 className="w-5 h-5 text-rose-400" stroke={1.8} /> Shell Command
                 </span>
-                <span className="text-rose-400 text-[10px] font-bold">READY</span>
+                <span className="text-rose-400 text-[10px] font-bold">{validPort && validFile ? 'READY' : 'CHECK INPUT'}</span>
               </div>
               <div className="text-sm font-bold text-rose-300 bg-[#0e121e]/20 p-4 rounded-lg border border-[#1e2638]/50 break-all select-all">
-                {command}
+                {!validPort ? 'Enter a port from 0 to 65535.' : !validFile ? 'Use a simple file path without shell symbols.' : command}
               </div>
             </div>
 
             <div className="pt-4 border-t border-[#1e2638] space-y-3 font-sans">
               <button
                 onClick={handleCopy}
+                disabled={!validPort || !validFile}
                 className="w-full py-3 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs tracking-wide transition flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20"
               >
                 {copied ? <IconCheck className="w-4 h-4 text-white" stroke={2} /> : <IconCopy className="w-4 h-4 text-white" stroke={2} />}

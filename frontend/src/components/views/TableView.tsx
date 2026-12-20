@@ -1,12 +1,9 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { maskObject } from "../../masking";
+import { useMemo, useState, useRef, useCallback, useEffect } from "react";
 import EmptyState from "../EmptyState";
 import * as XLSX from "xlsx";
 
-const SENSITIVE_KEYS = ["password", "token", "secret"];
-
-const isSensitiveColumn = (col: string): boolean =>
-  SENSITIVE_KEYS.some((k) => col.toLowerCase().includes(k));
-
+const EMPTY_FILTERS: Record<string, string> = {};
 const exportCSV = (
   rows: Record<string, unknown>[],
   columns: string[],
@@ -119,10 +116,10 @@ const LOAD_MORE_THRESHOLD = 320;
 
 export default function TableView({
   tableName,
-  rows,
+  rows: originalRows,
   sortBy,
   sortOrder,
-  filters = {},
+  filters = EMPTY_FILTERS,
   onSort,
   onFilterChange,
   maskSensitive = false,
@@ -130,6 +127,10 @@ export default function TableView({
   isLoadingMore = false,
   onLoadMore,
 }: TableViewProps) {
+  const rows = useMemo(
+    () => (maskSensitive ? originalRows.map(maskObject) : originalRows),
+    [originalRows, maskSensitive],
+  );
   const [localFilters, setLocalFilters] =
     useState<Record<string, string>>(filters);
   const [colWidths, setColWidths] = useState<Record<string, number>>({});
@@ -162,7 +163,7 @@ export default function TableView({
 
     observer.observe(wrapperRef.current);
     return () => observer.disconnect();
-  }, []);
+  }, [rows.length > 0]);
 
   const [isExportOpen, setIsExportOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
@@ -216,14 +217,6 @@ export default function TableView({
     [hasNextPage, isLoadingMore, onLoadMore],
   );
 
-  if (!rows.length) {
-    return (
-      <EmptyState>
-        <p>No records found in this table.</p>
-      </EmptyState>
-    );
-  }
-
   const columns = Array.from(
     rows.reduce<Set<string>>((set, row) => {
       Object.keys(row).forEach((key) => set.add(key));
@@ -273,6 +266,24 @@ export default function TableView({
     },
     [colWidths],
   );
+
+  if (!rows.length) {
+    return (
+      <EmptyState>
+        <p>No records found.</p>
+        {onFilterChange &&
+          Object.values(filters).some((value) => value.trim()) && (
+            <button
+              type="button"
+              className="retry-btn"
+              onClick={() => onFilterChange({})}
+            >
+              Clear filters
+            </button>
+          )}
+      </EmptyState>
+    );
+  }
 
   const totalRawWidth =
     60 +
@@ -342,7 +353,7 @@ export default function TableView({
               minWidth: "auto",
             }}
           >
-            <span>Export</span>
+            <span>{maskSensitive ? "Export masked" : "Export"}</span>
             <svg
               className="chevron"
               width="12"
@@ -452,41 +463,43 @@ export default function TableView({
               ))}
             </tr>
 
-            <tr className="filter-row">
-              <th className="filter-cell-id">
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  style={{ opacity: 0.3 }}
-                >
-                  <path d="m21 21-4.3-4.3" />
-                  <circle cx="11" cy="11" r="8" />
-                </svg>
-              </th>
-
-              {columns.map((col) => (
-                <th key={`filter-${col}`} className="filter-cell">
-                  <input
-                    type="text"
-                    placeholder="Filter..."
-                    value={localFilters[col] || ""}
-                    onChange={(e) =>
-                      handleLocalFilterChange(col, e.target.value)
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        handleFilterTyped(col, localFilters[col] || "");
-                      }
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  />
+            {onFilterChange && (
+              <tr className="filter-row">
+                <th className="filter-cell-id">
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    style={{ opacity: 0.3 }}
+                  >
+                    <path d="m21 21-4.3-4.3" />
+                    <circle cx="11" cy="11" r="8" />
+                  </svg>
                 </th>
-              ))}
-            </tr>
+
+                {columns.map((col) => (
+                  <th key={`filter-${col}`} className="filter-cell">
+                    <input
+                      type="text"
+                      placeholder="Filter..."
+                      value={localFilters[col] || ""}
+                      onChange={(e) =>
+                        handleLocalFilterChange(col, e.target.value)
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          handleFilterTyped(col, localFilters[col] || "");
+                        }
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                  </th>
+                ))}
+              </tr>
+            )}
           </thead>
 
           <tbody>
@@ -541,21 +554,9 @@ export default function TableView({
                       );
                     }
 
-                    const displayVal =
-                      maskSensitive && isSensitiveColumn(col)
-                        ? "*****"
-                        : String(val);
-
                     return (
-                      <td
-                        key={col}
-                        title={
-                          maskSensitive && isSensitiveColumn(col)
-                            ? "Masked"
-                            : String(val)
-                        }
-                      >
-                        {displayVal}
+                      <td key={col} title={String(val)}>
+                        {String(val)}
                       </td>
                     );
                   })}

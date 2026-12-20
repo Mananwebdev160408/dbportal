@@ -134,7 +134,7 @@ export default function Features() {
               <div><span className="text-rose-300">services:</span></div>
               <div className="pl-3"><span className="text-white">dbportal:</span></div>
               <div className="pl-6">image: postgres:alpine</div>
-              <div className="pl-6">ports: - "5432:5432"</div>
+              <div className="pl-6">ports: - &quot;5432:5432&quot;</div>
             </div>
           </div>
         </div>

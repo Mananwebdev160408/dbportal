@@ -158,3 +158,18 @@ describe("connection health monitor", () => {
     vi.useRealTimers();
   });
 });
+
+it("redacts credentials before caching failed health checks", async () => {
+  const conn = new DatabaseConnection("test", "faketest://host/db");
+  pingBehavior = async () => {
+    throw new Error("failed faketest://user:secret@host/db");
+  };
+  try {
+    await conn.checkHealth();
+    expect(conn.getLastHealth().error).toBe(
+      "failed faketest://***:***@host/db",
+    );
+  } finally {
+    pingBehavior = async () => {};
+  }
+});

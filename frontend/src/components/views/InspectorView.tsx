@@ -1,3 +1,4 @@
+import { maskObject } from "../../masking";
 import { useState } from "react";
 import EmptyState from "../EmptyState";
 
@@ -5,34 +6,6 @@ interface InspectorViewProps {
   rows: Record<string, unknown>[];
   maskSensitive?: boolean;
 }
-
-const SENSITIVE_KEYS = ["password", "token", "secret"];
-
-const isSensitiveKey = (key: string): boolean =>
-  SENSITIVE_KEYS.some((k) => key.toLowerCase().includes(k));
-
-const maskObject = (obj: any): any => {
-  if (obj === null || obj === undefined) {
-    return obj;
-  }
-  if (Array.isArray(obj)) {
-    return obj.map(maskObject);
-  }
-  if (typeof obj === "object") {
-    const masked: Record<string, any> = {};
-    for (const [key, val] of Object.entries(obj)) {
-      if (isSensitiveKey(key)) {
-        masked[key] = "*****";
-      } else if (typeof val === "object" && val !== null) {
-        masked[key] = maskObject(val);
-      } else {
-        masked[key] = val;
-      }
-    }
-    return masked;
-  }
-  return obj;
-};
 
 const getRowLabel = (row: Record<string, unknown>, index: number): string => {
   const preferredKeys = ["id", "_id", "name", "title", "email"];

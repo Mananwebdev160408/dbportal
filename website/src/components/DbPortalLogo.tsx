@@ -1,3 +1,5 @@
+import Image from 'next/image';
+import logoImage from '../../public/logo.png';
 import React from 'react';
 
 interface DbPortalLogoProps {
@@ -9,8 +11,8 @@ export default function DbPortalLogo({ className = "w-7 h-7", size }: DbPortalLo
   const style = size ? { width: size, height: size } : undefined;
 
   return (
-    <img
-      src="/logo.png"
+    <Image
+      src={logoImage}
       alt="dbportal logo"
       className={`rounded-lg object-contain ${className}`}
       style={style}

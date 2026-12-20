@@ -1,5 +1,7 @@
 "use client";
 
+import Image from 'next/image';
+import logoImage from '../../public/logo.png';
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -126,8 +128,8 @@ export default function InitialPreloader({
 
             {/* 2. Central Keyhole Logo Iris */}
             <div className="relative z-10 flex items-center justify-center">
-              <img
-                src="/logo.png"
+              <Image
+                src={logoImage}
                 alt="dbportal keyhole iris logo"
                 className="w-28 h-28 sm:w-32 sm:h-32 object-contain drop-shadow-[0_0_35px_rgba(244,63,94,0.95)]"
               />

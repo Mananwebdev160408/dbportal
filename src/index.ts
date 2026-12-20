@@ -1,3 +1,4 @@
+import { sanitizeErrorMessage } from "./error-sanitizer.js";
 import { MongoDriver } from "./drivers/mongodb-driver.js";
 import { MySqlDriver } from "./drivers/mysql-driver.js";
 import { PostgresDriver } from "./drivers/postgres-driver.js";
@@ -89,11 +90,7 @@ const registerBuiltInDrivers = (): void => {
 registerBuiltInDrivers();
 
 export type ConnectionHealthStatus =
-  | "healthy"
-  | "degraded"
-  | "slow"
-  | "unreachable"
-  | "unknown";
+  "healthy" | "degraded" | "slow" | "unreachable" | "unknown";
 
 export interface ConnectionHealth {
   status: ConnectionHealthStatus;
@@ -268,7 +265,10 @@ export class DatabaseConnection {
         status: "unreachable",
         latencyMs: null,
         lastCheckedAt: new Date().toISOString(),
-        error: err instanceof Error ? err.message : "Unknown error",
+        error:
+          err instanceof Error
+            ? sanitizeErrorMessage(err.message)
+            : "Unknown error",
       };
     }
     return this.lastHealth;

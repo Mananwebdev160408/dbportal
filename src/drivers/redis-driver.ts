@@ -10,9 +10,9 @@ type RedisClient = {
   quit: () => Promise<void>;
   dbSize: () => Promise<number>;
   scan: (
-    cursor: number,
+    cursor: string,
     options: { MATCH?: string; COUNT?: number },
-  ) => Promise<{ cursor: number; keys: string[] }>;
+  ) => Promise<{ cursor: string; keys: string[] }>;
   type: (key: string) => Promise<string>;
   get: (key: string) => Promise<string | null>;
   hLen: (key: string) => Promise<number>;
@@ -69,21 +69,21 @@ export class RedisDriver implements DatabaseDriver {
   ): Promise<Record<string, unknown>[]> {
     const client = await this.getClient();
     const safeLimit = Number.isFinite(limit)
-      ? Math.max(1, Math.min(limit, 200))
+      ? Math.max(1, Math.min(limit, 500))
       : 100;
     const safeOffset = Number.isFinite(offset) ? Math.max(0, offset) : 0;
     const target = safeOffset + safeLimit;
 
-    let cursor = 0;
-    const keys: string[] = [];
+    let cursor = "0";
+    const keys = new Set<string>();
 
     do {
       const result = await client.scan(cursor, { COUNT: 250 });
       cursor = result.cursor;
-      keys.push(...result.keys);
-    } while (cursor !== 0 && keys.length < target);
+      for (const key of result.keys) keys.add(key);
+    } while (cursor !== "0" && keys.size < target);
 
-    const slice = keys.slice(safeOffset, target);
+    const slice = Array.from(keys).slice(safeOffset, target);
     const rows = await Promise.all(
       slice.map(async (key) => {
         const type = await client.type(key);

@@ -15,8 +15,6 @@ import {
   sanitizeErrorMessage,
 } from "./error-sanitizer.js";
 
-dotenv.config();
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Serve the built React frontend from frontend/dist
@@ -69,7 +67,7 @@ const parsePortOption = (value: string | undefined, source: string): number => {
     throw new Error(source + " requires a port value.");
   }
 
-  const port = Number.parseInt(value, 10);
+  const port = /^\d+$/.test(value) ? Number(value) : NaN;
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error(source + " must be an integer between 0 and 65535.");
   }
@@ -78,6 +76,19 @@ const parsePortOption = (value: string | undefined, source: string): number => {
 };
 
 const parseCliOptions = (argv: string[]): CliOptions => {
+  const envIndex = argv.indexOf("--env");
+  if (envIndex >= 0) {
+    const file = argv[envIndex + 1];
+    if (!file || file.startsWith("-"))
+      throw new Error("--env requires a file path.");
+    const result = dotenv.config({ path: file, quiet: true });
+    if (result.error) throw result.error;
+    argv = argv.filter(
+      (_, index) => index !== envIndex && index !== envIndex + 1,
+    );
+  } else {
+    dotenv.config({ quiet: true });
+  }
   const options: CliOptions = {
     host: process.env.HOST?.trim() || "127.0.0.1",
     port: parsePortOption(process.env.PORT ?? "0", "PORT"),
@@ -90,7 +101,7 @@ const parseCliOptions = (argv: string[]): CliOptions => {
 
     if (arg === "--help") {
       console.log(
-        "Usage: dbportal [--host <host>] [--port <port>] [--docker] [--write]",
+        "Usage: dbportal [--env <path>] [--host <host>] [--port <port>] [--docker] [--write]",
       );
       process.exit(0);
     }
@@ -214,7 +225,8 @@ const listenOnAvailablePort = async (
     });
   }
 
-  for (let port = startPort; port < startPort + MAX_PORT_SCAN; port += 1) {
+  const endPort = Math.min(65535, startPort + MAX_PORT_SCAN - 1);
+  for (let port = startPort; port <= endPort; port += 1) {
     const isAvailable = await checkPortAvailable(port, host);
     if (isAvailable) {
       try {
@@ -234,7 +246,7 @@ const listenOnAvailablePort = async (
   }
 
   throw new Error(
-    `Unable to find an available port between ${startPort} and ${startPort + MAX_PORT_SCAN - 1}.`,
+    `Unable to find an available port between ${startPort} and ${endPort}.`,
   );
 };
 
@@ -730,8 +742,7 @@ const main = async () => {
       ? String(request.query.sortBy)
       : undefined;
     const sortOrder = (request.query.sortOrder === "desc" ? "desc" : "asc") as
-      | "asc"
-      | "desc";
+      "asc" | "desc";
 
     let filters: Record<string, string> = {};
     if (request.query.filters) {

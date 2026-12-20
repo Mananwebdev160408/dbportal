@@ -10,8 +10,6 @@ import {
   IconPlus,
   IconCode,
   IconCpu,
-  IconCheck,
-  IconCopy,
   IconServer,
 } from '@tabler/icons-react';
 

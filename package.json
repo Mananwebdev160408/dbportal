@@ -15,9 +15,9 @@
     "frontend/dist"
   ],
   "scripts": {
-    "dev": "tsup src/index.ts src/cli.ts --watch --format cjs,esm",
+    "dev": "tsup src/index.ts src/cli.ts --watch --format cjs,esm --shims",
     "dev:ui": "npm run dev --prefix frontend",
-    "build": "npm run build --prefix frontend && tsup src/index.ts src/cli.ts --format cjs,esm --clean && tsc --emitDeclarationOnly --declaration --outDir dist",
+    "build": "npm run build --prefix frontend && tsup src/index.ts src/cli.ts --format cjs,esm --shims --clean && tsc --emitDeclarationOnly --declaration --outDir dist",
     "build:all": "npm run build",
     "lint": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.ts\" \"frontend/src/**/*.{ts,tsx,css}\"",

@@ -1,4 +1,12 @@
-import { useState, useEffect, useCallback, Suspense, lazy } from "react";
+import { maskObject } from "./masking";
+import {
+  useRef,
+  useState,
+  useEffect,
+  useCallback,
+  Suspense,
+  lazy,
+} from "react";
 import Sidebar from "./components/Sidebar";
 import Toolbar from "./components/Toolbar";
 import EmptyState from "./components/EmptyState";
@@ -32,12 +40,7 @@ const DockerVolumesView = lazy(
 
 export type ViewMode = "table" | "documents" | "json" | "inspector";
 export type AppMode =
-  | "common"
-  | "overview"
-  | "table"
-  | "query"
-  | "schema"
-  | "docker";
+  "common" | "overview" | "table" | "query" | "schema" | "docker";
 
 export interface DriverCapabilities {
   rawQuery: boolean;
@@ -57,11 +60,7 @@ export interface DatabaseOverview {
 }
 
 export type ConnectionHealthStatus =
-  | "healthy"
-  | "degraded"
-  | "slow"
-  | "unreachable"
-  | "unknown";
+  "healthy" | "degraded" | "slow" | "unreachable" | "unknown";
 
 export interface ConnectionHealth {
   status: ConnectionHealthStatus;
@@ -160,37 +159,45 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [globalResults, setGlobalResults] = useState<any[]>([]);
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
+  const [globalError, setGlobalError] = useState("");
+  const tableRequest = useRef(0);
 
   useEffect(() => {
+    setGlobalResults([]);
+    setGlobalError("");
     if (!search.trim()) {
-      setGlobalResults([]);
       setGlobalSearchLoading(false);
       return;
     }
 
+    const controller = new AbortController();
     setGlobalSearchLoading(true);
 
     const timerId = setTimeout(async () => {
       try {
         const res = await fetch(
-          `/api/global-search?query=${encodeURIComponent(search)}`,
+          `/api/global-search?dbId=${encodeURIComponent(activeDbId)}&query=${encodeURIComponent(search)}`,
+          { signal: controller.signal },
         );
 
         const text = await res.text();
         const payload = text ? JSON.parse(text) : {};
 
-        if (res.ok) {
-          setGlobalResults(payload.results || []);
-        }
+        if (!res.ok) throw new Error(payload.error || "Search failed.");
+        if (!controller.signal.aborted) setGlobalResults(payload.results || []);
       } catch (err) {
-        console.error("Global search failed:", err);
+        if (!controller.signal.aborted)
+          setGlobalError(err instanceof Error ? err.message : "Search failed.");
       } finally {
-        setGlobalSearchLoading(false);
+        if (!controller.signal.aborted) setGlobalSearchLoading(false);
       }
     }, 300);
 
-    return () => clearTimeout(timerId);
-  }, [search]);
+    return () => {
+      clearTimeout(timerId);
+      controller.abort();
+    };
+  }, [search, activeDbId]);
   const [reloadKey, setReloadKey] = useState(0);
   const [sortBy, setSortBy] = useState<string | undefined>(undefined);
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -502,13 +509,9 @@ export default function App() {
       mode: "replace" | "append" = "replace",
       targetPageSize = pageSize,
     ) => {
+      const requestId = ++tableRequest.current;
       const dbToUse = targetDbId || activeDbId;
       const shouldAppend = mode === "append";
-
-      if (targetDbId && targetDbId !== activeDbId) {
-        setActiveDbId(targetDbId);
-        await loadDatabaseMetadata(targetDbId);
-      }
 
       setAppMode("table");
       setCurrentTable(name);
@@ -517,11 +520,20 @@ export default function App() {
       if (shouldAppend) {
         setLoadingMore(true);
       } else {
+        setLoadingMore(false);
+        setSortBy(sField);
+        setSortOrder(sOrder ?? "asc");
+        setFilters(currentFilters ?? {});
         setData([]);
         setLoading(true);
       }
 
       try {
+        if (targetDbId && targetDbId !== activeDbId) {
+          setActiveDbId(targetDbId);
+          await loadDatabaseMetadata(targetDbId);
+          if (requestId !== tableRequest.current) return;
+        }
         const offset = targetPage * targetPageSize;
         let url = `/api/data/${encodeURIComponent(
           name,
@@ -539,6 +551,7 @@ export default function App() {
 
         const res = await fetch(url);
         const payload = await res.json();
+        if (requestId !== tableRequest.current) return;
 
         if (!res.ok) {
           throw new Error(payload.error || "Failed to load table data.");
@@ -563,13 +576,14 @@ export default function App() {
               : "No records found",
         );
       } catch (err: unknown) {
+        if (requestId !== tableRequest.current) return;
         const msg = err instanceof Error ? err.message : "Unknown error";
         showStatus(msg, true);
         setError(msg);
       } finally {
-        if (shouldAppend) {
+        if (requestId === tableRequest.current && shouldAppend) {
           setLoadingMore(false);
-        } else {
+        } else if (requestId === tableRequest.current) {
           setLoading(false);
         }
       }
@@ -1115,9 +1129,12 @@ export default function App() {
               }}
             >
               <h3>Global Search Results</h3>
+              <small>First 100 rows per table in the selected database</small>
 
               {globalSearchLoading ? (
                 <p>Searching...</p>
+              ) : globalError ? (
+                <p role="alert">{globalError}</p>
               ) : globalResults.length === 0 ? (
                 <p>No matches found.</p>
               ) : (
@@ -1157,7 +1174,9 @@ export default function App() {
                           fontSize: "12px",
                         }}
                       >
-                        {Object.entries(row).map(([key, value]) => (
+                        {Object.entries(
+                          maskSensitive ? maskObject(row) : row,
+                        ).map(([key, value]) => (
                           <div key={key}>
                             <strong>{key}:</strong> {String(value)}
                           </div>

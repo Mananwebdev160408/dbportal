@@ -53,13 +53,13 @@ export class SqliteDriver implements DatabaseDriver {
   async getTables(): Promise<string[]> {
     const db = await this.getDb();
     const rows = await db.all(
-      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC`,
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name ASC`,
     );
     return rows.map((row) => String(row.name));
   }
 
   async getTableCount(name: string): Promise<number> {
-    const safeName = this.toSafeIdentifier(name);
+    const safeName = this.escapeIdentifier(name);
     const db = await this.getDb();
     const row = await db.get(`SELECT COUNT(*) as count FROM "${safeName}"`);
     const parsed = Number.parseInt(String(row?.count ?? "0"), 10);
@@ -74,7 +74,7 @@ export class SqliteDriver implements DatabaseDriver {
     sortOrder: "asc" | "desc" = "asc",
     filters: Record<string, string> = {},
   ): Promise<Record<string, unknown>[]> {
-    const safeName = this.toSafeIdentifier(name);
+    const safeName = this.escapeIdentifier(name);
     const safeLimit = Number.isFinite(limit)
       ? Math.max(1, Math.min(limit, 500))
       : 100;
@@ -89,7 +89,7 @@ export class SqliteDriver implements DatabaseDriver {
     if (filterEntries.length > 0) {
       sql += " WHERE ";
       const clauses = filterEntries.map(([field, value]) => {
-        const safeField = this.toSafeIdentifier(field);
+        const safeField = this.escapeIdentifier(field);
         params.push(`%${value}%`);
         return `"${safeField}" LIKE ?`;
       });
@@ -97,7 +97,7 @@ export class SqliteDriver implements DatabaseDriver {
     }
 
     if (sortBy) {
-      const safeSortBy = this.toSafeIdentifier(sortBy);
+      const safeSortBy = this.escapeIdentifier(sortBy);
       sql += ` ORDER BY "${safeSortBy}" ${sortOrder.toUpperCase()}`;
     }
 
@@ -115,7 +115,9 @@ export class SqliteDriver implements DatabaseDriver {
 
     const db = await this.getDb();
     const startTime = performance.now();
-    const trimmed = rawQuery.trim().toLowerCase();
+    const trimmed = rawQuery
+      .replace(/^(?:\s|--[^\r\n]*|\/\*[\s\S]*?\*\/)*/, "")
+      .toLowerCase();
 
     let data: Record<string, unknown>[] = [];
     let affectedRows = 0;
@@ -123,7 +125,9 @@ export class SqliteDriver implements DatabaseDriver {
     if (
       trimmed.startsWith("select") ||
       trimmed.startsWith("with") ||
-      trimmed.startsWith("pragma")
+      trimmed.startsWith("pragma") ||
+      trimmed.startsWith("explain") ||
+      trimmed.startsWith("values")
     ) {
       data = await db.all(rawQuery);
       affectedRows = data.length;
@@ -145,20 +149,21 @@ export class SqliteDriver implements DatabaseDriver {
   async getSchema(): Promise<DatabaseSchema> {
     const db = await this.getDb();
     const tableRows = await db.all(
-      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name ASC`,
+      `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name ASC`,
     );
 
     const tables: TableSchema[] = [];
     for (const row of tableRows) {
       const tableName = String(row.name);
-      const columnsInfo = await db.all(`PRAGMA table_info("${tableName}")`);
-      const fkInfo = await db.all(`PRAGMA foreign_key_list("${tableName}")`);
+      const escapedName = this.escapeIdentifier(tableName);
+      const columnsInfo = await db.all(`PRAGMA table_info("${escapedName}")`);
+      const fkInfo = await db.all(`PRAGMA foreign_key_list("${escapedName}")`);
 
       const columns = columnsInfo.map((col) => ({
         name: String(col.name),
         type: String(col.type ?? "text"),
         isNullable: col.notnull === 0,
-        isPrimary: col.pk === 1,
+        isPrimary: Number(col.pk) > 0,
       }));
 
       const foreignKeys = fkInfo.map((fk) => ({
@@ -199,13 +204,14 @@ export class SqliteDriver implements DatabaseDriver {
   }
 
   private resolveFilename(urlString: string): string {
-    if (!urlString.startsWith("sqlite:")) {
-      return urlString;
-    }
-
     const parsed = new URL(urlString);
     const rawPath = decodeURIComponent(parsed.pathname || "");
-    if (!rawPath || rawPath === "/") {
+    if (
+      !rawPath ||
+      rawPath === "/" ||
+      rawPath === ":memory:" ||
+      rawPath === "/:memory:"
+    ) {
       return ":memory:";
     }
 
@@ -217,10 +223,8 @@ export class SqliteDriver implements DatabaseDriver {
     return path.normalize(filePath);
   }
 
-  private toSafeIdentifier(name: string): string {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-      throw new Error("Invalid SQLite identifier.");
-    }
-    return name;
+  private escapeIdentifier(name: string): string {
+    if (name.includes("\0")) throw new Error("Invalid SQLite identifier.");
+    return name.replaceAll('"', '""');
   }
 }

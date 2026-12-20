@@ -143,7 +143,7 @@ export class DockerService {
 
   private decodeDemuxLogs(buffer: Buffer): string {
     let offset = 0;
-    let text = "";
+    const chunks: Buffer[] = [];
     while (offset < buffer.length) {
       if (offset + 8 > buffer.length) {
         break;
@@ -154,14 +154,14 @@ export class DockerService {
         break;
       }
       const chunk = buffer.subarray(offset + 8, offset + 8 + size);
-      text += chunk.toString("utf8");
+      chunks.push(chunk);
       offset += 8 + size;
     }
     // If not demuxed (e.g. if the buffer is just plain text), fallback to toString()
-    if (text === "" && buffer.length > 0) {
+    if (chunks.length === 0) {
       return buffer.toString("utf8");
     }
-    return text;
+    return Buffer.concat(chunks).toString("utf8");
   }
 
   async searchDockerHub(query: string): Promise<any[]> {

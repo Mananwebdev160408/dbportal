@@ -297,7 +297,9 @@ npm install
 | Flag | Description | Default |
 |------|-------------|---------|
 | `--docker` | Start in Docker mode (connects to local daemon) | off |
-| `--port <n>` | Port to listen on | 3000 |
+| `--port <n>` | Port to listen on | automatic |
+| `--env <path>` | Load a specific environment file | .env |
+| `--write` | Enable SQL writes | off |
 | `--host <addr>` | Host/address to bind | `127.0.0.1` |
 
 ---

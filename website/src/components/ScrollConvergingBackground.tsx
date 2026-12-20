@@ -1,5 +1,10 @@
 'use client';
 
+import Image from 'next/image';
+import logoImage from '../../public/logo.png';
+import schema_visualiserImage from '../../public/assets/schema-visualiser.png';
+import table_viewImage from '../../public/assets/table_view.png';
+import inspector_viewImage from '../../public/assets/inspector_view.png';
 import { useEffect, useState } from 'react';
 
 export default function ScrollConvergingBackground() {
@@ -68,8 +73,8 @@ export default function ScrollConvergingBackground() {
           opacity: opacitySingularity,
         }}
       >
-        <img
-          src="/logo.png"
+        <Image
+          src={logoImage}
           alt="dbportal crimson logo"
           className="w-full h-auto object-contain drop-shadow-[0_0_45px_rgba(244,63,94,0.6)] group-hover:scale-105 transition-transform duration-300"
         />
@@ -84,8 +89,8 @@ export default function ScrollConvergingBackground() {
           opacity: opacitySingularity,
         }}
       >
-        <img
-          src="/assets/schema-visualiser.png"
+        <Image
+          src={schema_visualiserImage}
           alt="dbportal ER schema visualizer screenshot"
           className="w-full h-auto object-cover rounded-xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] group-hover:scale-102 transition-transform duration-300"
         />
@@ -100,8 +105,8 @@ export default function ScrollConvergingBackground() {
           opacity: opacitySingularity,
         }}
       >
-        <img
-          src="/assets/table_view.png"
+        <Image
+          src={table_viewImage}
           alt="dbportal table view screenshot"
           className="w-full h-auto object-cover rounded-xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] group-hover:scale-102 transition-transform duration-300"
         />
@@ -116,8 +121,8 @@ export default function ScrollConvergingBackground() {
           opacity: opacitySingularity,
         }}
       >
-        <img
-          src="/assets/inspector_view.png"
+        <Image
+          src={inspector_viewImage}
           alt="dbportal inspector view screenshot"
           className="w-full h-auto object-cover rounded-xl shadow-[0_25px_60px_rgba(0,0,0,0.9)] group-hover:scale-102 transition-transform duration-300"
         />

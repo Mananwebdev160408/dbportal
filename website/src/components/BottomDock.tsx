@@ -20,6 +20,19 @@ import {
 } from '@tabler/icons-react';
 import DbPortalLogo from './DbPortalLogo';
 
+const dockItems = [
+  { id: 'hero', label: 'Overview', key: '1', icon: IconHome },
+  { id: 'simulator', label: 'Sandbox', key: '2', icon: IconLayoutGrid },
+  { id: 'protocols', label: 'Drivers', key: '3', icon: IconDatabase },
+  { id: 'features', label: 'Features', key: '4', icon: IconSparkles },
+  { id: 'compose-builder', label: 'Compose', key: '5', icon: IconCode },
+  { id: 'quickstart', label: 'CLI Setup', key: '6', icon: IconTerminal2 },
+  { id: 'security', label: 'Security', key: '7', icon: IconShieldCheck },
+  { id: 'matrix', label: 'Benchmarks', key: '8', icon: IconChartBar },
+  { id: 'faq', label: 'FAQ', key: '9', icon: IconHelpCircle },
+  { id: 'community', label: 'Community', key: '0', icon: IconUsers },
+];
+
 interface BottomDockProps {
   onToast?: (msg: string) => void;
 }
@@ -40,19 +53,6 @@ export default function BottomDock({ onToast }: BottomDockProps) {
       return `conic-gradient(from 270deg at 50% 50%, #f43f5e 0%, #fb7185 ${pct}%, rgba(255, 255, 255, 0.12) ${pct}%, rgba(255, 255, 255, 0.12) 100%)`;
     }
   );
-
-  const dockItems = [
-    { id: 'hero', label: 'Overview', key: '1', icon: IconHome },
-    { id: 'simulator', label: 'Sandbox', key: '2', icon: IconLayoutGrid },
-    { id: 'protocols', label: 'Drivers', key: '3', icon: IconDatabase },
-    { id: 'features', label: 'Features', key: '4', icon: IconSparkles },
-    { id: 'compose-builder', label: 'Compose', key: '5', icon: IconCode },
-    { id: 'quickstart', label: 'CLI Setup', key: '6', icon: IconTerminal2 },
-    { id: 'security', label: 'Security', key: '7', icon: IconShieldCheck },
-    { id: 'matrix', label: 'Benchmarks', key: '8', icon: IconChartBar },
-    { id: 'faq', label: 'FAQ', key: '9', icon: IconHelpCircle },
-    { id: 'community', label: 'Community', key: '0', icon: IconUsers },
-  ];
 
   useEffect(() => {
     const handleObserver = (entries: IntersectionObserverEntry[]) => {

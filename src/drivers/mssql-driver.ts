@@ -105,6 +105,8 @@ export class MsSqlDriver implements DatabaseDriver {
     if (sortBy) {
       const safeSortBy = this.toSafeIdentifier(sortBy, false);
       sql += ` ORDER BY ${safeSortBy} ${sortOrder.toUpperCase()}`;
+    } else {
+      sql += " ORDER BY (SELECT NULL)";
     }
 
     sql += ` OFFSET ${safeOffset} ROWS FETCH NEXT ${safeLimit} ROWS ONLY`;
