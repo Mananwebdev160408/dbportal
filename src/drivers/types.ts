@@ -54,6 +54,11 @@ export interface DatabaseDriver {
   getCapabilities(): DriverCapabilities;
   getTables(): Promise<string[]>;
   getTableCount(name: string): Promise<number>;
+  /** Optional single-pass cursor for drivers where offset paging repeats work. */
+  scanRows?(
+    name: string,
+    signal: AbortSignal,
+  ): AsyncIterable<Record<string, unknown>>;
   getTableData(
     name: string,
     limit: number,

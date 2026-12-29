@@ -13,7 +13,9 @@ type MongoDatabase = {
   listCollections: () => { toArray: () => Promise<Array<{ name: string }>> };
   collection: (name: string) => {
     countDocuments: (filter: Record<string, unknown>) => Promise<number>;
-    find: (filter: Record<string, unknown>) => {
+    find: (filter: Record<string, unknown>) => AsyncIterable<
+      Record<string, unknown>
+    > & {
       limit: (count: number) => {
         toArray: () => Promise<Record<string, unknown>[]>;
       };
@@ -99,6 +101,12 @@ export class MongoDriver implements DatabaseDriver {
     }
 
     return cursor.skip(safeOffset).limit(safeLimit).toArray();
+  }
+
+  async *scanRows(name: string, signal: AbortSignal) {
+    const db = await this.getDatabase();
+    signal.throwIfAborted();
+    yield* db.collection(name).find({});
   }
 
   async getTableCount(name: string): Promise<number> {

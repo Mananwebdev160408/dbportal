@@ -688,48 +688,18 @@ const main = async () => {
       return;
     }
 
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    response.once("close", cancel);
     try {
       const conn = manager.getConnection(dbId);
-
-      const tables = await conn.getTables();
-
-      const results: {
-        table: string;
-        count: number;
-        rows: Record<string, unknown>[];
-      }[] = [];
-
-      for (const table of tables) {
-        try {
-          const rows = await conn.getTableData(table, 100);
-
-          const matches = rows.filter((row) =>
-            Object.values(row).some((value) =>
-              String(value).toLowerCase().includes(search.toLowerCase()),
-            ),
-          );
-
-          if (matches.length > 0) {
-            results.push({
-              table,
-              count: matches.length,
-              rows: matches.slice(0, 10),
-            });
-          }
-        } catch {
-          // Ignore table-level failures
-        }
-      }
-
-      response.status(200).json({
-        query: search,
-        totalTables: results.length,
-        results,
-      });
+      const result = await conn.search(search, controller.signal);
+      if (!controller.signal.aborted) response.status(200).json(result);
     } catch (error) {
-      response.status(500).json({
-        error: toMessage(error),
-      });
+      if (!controller.signal.aborted)
+        response.status(500).json({ error: toMessage(error) });
+    } finally {
+      response.off("close", cancel);
     }
   });
 

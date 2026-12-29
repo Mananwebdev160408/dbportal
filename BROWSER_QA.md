@@ -19,7 +19,7 @@ Headless Chrome ran the built dashboard with four simultaneous Docker connection
 
 1. At 390 × 844 the database sidebar takes 240 pixels and the toolbar extends past the viewport. The Docker controls also need a responsive layout.
 2. The website simulator still has fixed sample results and several toast-only controls. See the website report for the complete list.
-3. Global search samples 100 records per table. The test found Tester19 but missed Tester625 as expected. Fleet cards still show a static ONLINE label. PostgreSQL logged a deprecation warning for overlapping queries on one client.
+3. The original 100-record search missed Tester625. A follow-up Chrome test on SQLite found Tester625 and Tester1500, counted all 1,500 matches and verified ten previews and the no-match state. MongoDB and Redis search cursors were tested with simulated drivers. Fleet cards still show a static ONLINE label. PostgreSQL logged a deprecation warning for overlapping queries on one client.
 4. Docker Compose import supports a subset of YAML. Partial failures inside a successful bulk HTTP response still need clearer feedback. Live host image and volume deletion were intentionally simulated.
 5. No live SQL Server, CockroachDB, Atlas, other browser engines or physical mobile devices were tested. This is a functional browser pass, not certification of every input or deployment.
 

@@ -1,4 +1,5 @@
 import { sanitizeErrorMessage } from "./error-sanitizer.js";
+import { searchDatabase } from "./global-search.js";
 import { MongoDriver } from "./drivers/mongodb-driver.js";
 import { MySqlDriver } from "./drivers/mysql-driver.js";
 import { PostgresDriver } from "./drivers/postgres-driver.js";
@@ -193,6 +194,10 @@ export class DatabaseConnection {
       sortOrder,
       filters,
     );
+  }
+
+  search(query: string, signal: AbortSignal) {
+    return searchDatabase(this.driver, query, signal);
   }
 
   async getOverview(): Promise<DatabaseOverview> {

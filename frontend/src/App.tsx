@@ -157,13 +157,17 @@ export default function App() {
   const [status, setStatus] = useState("Connecting...");
   const [statusError, setStatusError] = useState(false);
   const [search, setSearch] = useState("");
-  const [globalResults, setGlobalResults] = useState<any[]>([]);
+  const [globalResults, setGlobalResults] = useState<
+    { table: string; count: number; rows: Record<string, unknown>[] }[]
+  >([]);
+  const [failedTables, setFailedTables] = useState<string[]>([]);
   const [globalSearchLoading, setGlobalSearchLoading] = useState(false);
   const [globalError, setGlobalError] = useState("");
   const tableRequest = useRef(0);
 
   useEffect(() => {
     setGlobalResults([]);
+    setFailedTables([]);
     setGlobalError("");
     if (!search.trim()) {
       setGlobalSearchLoading(false);
@@ -184,7 +188,10 @@ export default function App() {
         const payload = text ? JSON.parse(text) : {};
 
         if (!res.ok) throw new Error(payload.error || "Search failed.");
-        if (!controller.signal.aborted) setGlobalResults(payload.results || []);
+        if (!controller.signal.aborted) {
+          setGlobalResults(payload.results || []);
+          setFailedTables(payload.failedTables || []);
+        }
       } catch (err) {
         if (!controller.signal.aborted)
           setGlobalError(err instanceof Error ? err.message : "Search failed.");
@@ -1143,14 +1150,25 @@ export default function App() {
               }}
             >
               <h3>Global Search Results</h3>
-              <small>First 100 rows per table in the selected database</small>
+              <small>
+                All rows in the selected database · Up to 10 previews per table
+              </small>
+              {failedTables.length > 0 && (
+                <p role="alert">
+                  Incomplete search. Could not search {failedTables.join(", ")}.
+                </p>
+              )}
 
               {globalSearchLoading ? (
                 <p>Searching...</p>
               ) : globalError ? (
                 <p role="alert">{globalError}</p>
               ) : globalResults.length === 0 ? (
-                <p>No matches found.</p>
+                <p>
+                  {failedTables.length
+                    ? "No matches in the tables searched."
+                    : "No matches found."}
+                </p>
               ) : (
                 globalResults.map((result) => (
                   <div
@@ -1174,9 +1192,11 @@ export default function App() {
                     }}
                   >
                     <strong>{result.table}</strong>
-                    <p>{result.count} matches</p>
+                    <p>
+                      {result.count} {result.count === 1 ? "match" : "matches"}
+                    </p>
 
-                    {result.rows?.map((row: any, idx: number) => (
+                    {result.rows.map((row, idx) => (
                       <div
                         key={idx}
                         style={{

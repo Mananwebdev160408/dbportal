@@ -42,4 +42,4 @@ All listed fixes are on the local branch `codex/local-app-fixes`. No remote publ
 
 Reviewed the CLI and API, driver registry, six driver implementations, health polling, query handling, Docker service, dashboard, search and pagination, query workbench, packaging, website and CI. This is a targeted review. Live external databases and Docker operations require separate integration coverage. Docker Desktop's named pipe was unavailable. No personal database was used for testing.
 
-Global search currently samples the first 100 rows per table and returns up to ten matching rows. A full scan needs a separate performance decision. Redis SCAN and unsorted SQL pages can change order during concurrent writes.
+Global search now scans all rows and returns exact match counts with up to ten previews per table. Large databases may take longer. Redis SCAN and unsorted SQL pages can change order during concurrent writes.

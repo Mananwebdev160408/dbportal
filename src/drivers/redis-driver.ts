@@ -84,16 +84,39 @@ export class RedisDriver implements DatabaseDriver {
     } while (cursor !== "0" && keys.size < target);
 
     const slice = Array.from(keys).slice(safeOffset, target);
-    const rows = await Promise.all(
-      slice.map(async (key) => {
+    return this.readKeys(client, slice);
+  }
+
+  async *scanRows(_name: string, signal: AbortSignal) {
+    const client = await this.getClient();
+    const seen = new Set<string>();
+    let cursor = "0";
+    do {
+      signal.throwIfAborted();
+      const page = await client.scan(cursor, { COUNT: 250 });
+      cursor = page.cursor;
+      // SCAN can return duplicates and empty non-terminal batches.
+      const keys: string[] = [];
+      for (const key of page.keys) {
+        if (!seen.has(key)) {
+          seen.add(key);
+          keys.push(key);
+        }
+      }
+      signal.throwIfAborted();
+      yield* await this.readKeys(client, keys);
+    } while (cursor !== "0");
+  }
+
+  private async readKeys(client: RedisClient, keys: string[]) {
+    return Promise.all(
+      keys.map(async (key) => {
         const type = await client.type(key);
         const ttl = await client.ttl(key);
         const value = await this.getValueSummary(client, key, type);
         return { key, type, ttl, value };
       }),
     );
-
-    return rows;
   }
 
   async query(): Promise<QueryResult> {
