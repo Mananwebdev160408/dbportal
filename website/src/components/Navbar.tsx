@@ -27,8 +27,13 @@ export function NpmIcon({ className = "w-4 h-4" }: { className?: string }) {
 export default function Navbar({ onToast }: NavbarProps) {
   const [copied, setCopied] = useState(false);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText('npx dbportal');
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText('npx dbportal');
+    } catch {
+      onToast?.('Clipboard unavailable. Copy the text manually.');
+      return;
+    }
     setCopied(true);
     onToast('Copied "npx dbportal" to clipboard!');
     setTimeout(() => setCopied(false), 2000);

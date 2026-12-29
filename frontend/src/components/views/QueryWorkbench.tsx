@@ -10,6 +10,7 @@ import VisualQueryBuilder from "./VisualQueryBuilder";
 import SqlQueryBuilder from "./SqlQueryBuilder";
 import TableView from "./TableView";
 import JsonView from "./JsonView";
+import { maskObject } from "../../masking";
 import type { DriverCapabilities } from "../../App";
 import { CopyIcon, CheckIcon } from "../Icons";
 
@@ -197,7 +198,8 @@ const formatSqlIdentifier = (
   const normalizedType = databaseType.toLowerCase();
   if (
     normalizedType.includes("postgres") ||
-    normalizedType.includes("cockroach")
+    normalizedType.includes("cockroach") ||
+    normalizedType.includes("sqlite")
   ) {
     return `"${trimmed.replace(/"/g, '""')}"`;
   }
@@ -615,21 +617,24 @@ export default function QueryWorkbench({
     return payload.data as Record<string, unknown>[];
   };
 
-  const runStructuredQuery = async () => {
-    if (!supportsStructured) {
-      throw new Error("Structured query is not supported by this driver.");
+  const currentMongoQuery = (): StructuredQueryPayload => {
+    if (queryMode === "aggregation") {
+      const pipeline = JSON.parse(pipelineText);
+      if (!Array.isArray(pipeline))
+        throw new Error("Pipeline must be a JSON array.");
+      return { collection, pipeline };
     }
+    return buildMongoPayload(
+      collection,
+      filterText,
+      projectionText,
+      sortText,
+      limitText,
+    );
+  };
 
-    const query =
-      queryMode === "aggregation"
-        ? { collection, pipeline: JSON.parse(pipelineText) }
-        : buildMongoPayload(
-            collection,
-            filterText,
-            projectionText,
-            sortText,
-            limitText,
-          );
+  const runStructuredQuery = async () => {
+    const query = currentMongoQuery();
 
     const res = await fetch(`/api/query?dbId=${dbId}`, {
       method: "POST",
@@ -649,6 +654,8 @@ export default function QueryWorkbench({
 
   const runQuery = async () => {
     setRunning(true);
+    setResultRows([]);
+    setCopied(false);
     setRunError("");
     setTelemetry(null);
 
@@ -708,15 +715,26 @@ export default function QueryWorkbench({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runRequestId]);
 
-  const applyHistory = (entry: QueryHistoryEntry) => {
+  const applyHistory = (entry: Pick<QueryHistoryEntry, "mode" | "payload">) => {
+    if (entry.mode === "raw" ? !supportsRaw : !supportsStructured) {
+      setRunError("This query is incompatible with the selected connection.");
+      return false;
+    }
     if (entry.mode === "raw") {
       setRawQuery(entry.payload);
-      return;
+      return true;
     }
 
     try {
       const parsed = JSON.parse(entry.payload) as StructuredQueryPayload;
-      setCollection(parsed.collection || collection);
+      if (!parsed.collection || typeof parsed.collection !== "string")
+        throw new Error();
+      if (parsed.pipeline !== undefined && !Array.isArray(parsed.pipeline))
+        throw new Error();
+      setCollection(parsed.collection);
+      setQueryMode(parsed.pipeline ? "aggregation" : "structured");
+      if (parsed.pipeline)
+        setPipelineText(JSON.stringify(parsed.pipeline, null, 2));
       setFilterText(
         parsed.filter ? JSON.stringify(parsed.filter, null, 2) : "{}",
       );
@@ -725,8 +743,10 @@ export default function QueryWorkbench({
       );
       setSortText(parsed.sort ? JSON.stringify(parsed.sort, null, 2) : "");
       setLimitText(String(parsed.limit ?? 100));
+      return true;
     } catch {
-      setRunError("Selected history entry cannot be parsed.");
+      setRunError("Selected query cannot be parsed.");
+      return false;
     }
   };
 
@@ -746,17 +766,7 @@ export default function QueryWorkbench({
     try {
       payload =
         supportsStructured && !supportsRaw
-          ? JSON.stringify(
-              buildMongoPayload(
-                collection,
-                filterText,
-                projectionText,
-                sortText,
-                limitText,
-              ),
-              null,
-              2,
-            )
+          ? JSON.stringify(currentMongoQuery(), null, 2)
           : activeTab.rawQuery.trim();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Invalid query";
@@ -798,30 +808,13 @@ export default function QueryWorkbench({
   };
 
   const loadFavorite = (entry: FavoriteEntry) => {
-    if (entry.mode === "raw") {
-      setRawQuery(entry.payload);
-    } else {
-      try {
-        const parsed = JSON.parse(entry.payload) as StructuredQueryPayload;
-        setCollection(parsed.collection || collection);
-        setFilterText(
-          parsed.filter ? JSON.stringify(parsed.filter, null, 2) : "{}",
-        );
-        setProjectionText(
-          parsed.projection ? JSON.stringify(parsed.projection, null, 2) : "",
-        );
-        setSortText(parsed.sort ? JSON.stringify(parsed.sort, null, 2) : "");
-        setLimitText(String(parsed.limit ?? 100));
-      } catch {
-        setRunError("Favorite cannot be parsed.");
-      }
-    }
+    if (!applyHistory(entry)) return false;
     onStatus(`Favorite "${entry.name}" loaded!`, false);
+    return true;
   };
 
   const runFavoriteImmediately = (entry: FavoriteEntry) => {
-    loadFavorite(entry);
-    setRunRequestId((id) => id + 1);
+    if (loadFavorite(entry)) setRunRequestId((id) => id + 1);
   };
 
   const exportFavorites = () => {
@@ -885,6 +878,8 @@ export default function QueryWorkbench({
   };
 
   const resetQueryEditor = () => {
+    setQueryMode("structured");
+    setPipelineText('[\n  { "$match": { } }\n]');
     setRawQuery("");
     setCollection(tables[0] || "");
     setFilterText("{}");
@@ -925,7 +920,12 @@ export default function QueryWorkbench({
 
   const copyResults = async () => {
     if (resultRows.length === 0) return;
-    const text = JSON.stringify(resultRows, null, 2);
+    const rows = resultMode === "table" ? sortedResultRows : resultRows;
+    const text = JSON.stringify(
+      maskSensitive ? rows.map(maskObject) : rows,
+      null,
+      2,
+    );
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -948,6 +948,7 @@ export default function QueryWorkbench({
     sort?: Record<string, 1 | -1>;
     limit?: number;
   }) => {
+    setQueryMode("structured");
     setCollection(query.collection);
     setFilterText(JSON.stringify(query.filter ?? {}, null, 2));
     setProjectionText(
@@ -1279,6 +1280,7 @@ export default function QueryWorkbench({
             className="query-clear-btn"
             onClick={() => {
               setResultRows([]);
+              setTelemetry(null);
               setRunError("");
               onStatus("Query results cleared", false);
             }}
@@ -1561,7 +1563,15 @@ export default function QueryWorkbench({
           )}
           {resultRows.length === 0 ? (
             <EmptyState>
-              <p>Run a query to see results here.</p>
+              <p>
+                {running
+                  ? "Running query..."
+                  : runError
+                    ? "Query failed."
+                    : telemetry
+                      ? `Query completed. ${telemetry.affectedRows ?? 0} rows affected. No rows returned.`
+                      : "Run a query to see results here."}
+              </p>
             </EmptyState>
           ) : resultMode === "table" ? (
             <TableView
@@ -1625,11 +1635,10 @@ export default function QueryWorkbench({
               <div style={{ display: "flex", gap: "8px" }}>
                 <button
                   className="query-run-btn"
-                  onClick={async () => {
-                    applyHistory(selectedHistoryEntry);
+                  onClick={() => {
+                    if (applyHistory(selectedHistoryEntry))
+                      setRunRequestId((id) => id + 1);
                     setSelectedHistoryEntry(null);
-                    // Short timeout to allow state to settle
-                    setTimeout(() => runQuery(), 50);
                   }}
                 >
                   Run

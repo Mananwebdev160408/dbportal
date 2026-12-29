@@ -25,9 +25,14 @@ export default function Hero({ onToast }: HeroProps) {
     return "npx dbportal --docker";
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     const cmd = getCommand();
-    navigator.clipboard.writeText(cmd);
+    try {
+      await navigator.clipboard.writeText(cmd);
+    } catch {
+      onToast?.('Clipboard unavailable. Copy the text manually.');
+      return;
+    }
     setCopied(true);
     onToast(`Copied "${cmd}" to clipboard!`);
     setTimeout(() => setCopied(false), 2000);
@@ -175,7 +180,7 @@ export default function Hero({ onToast }: HeroProps) {
                   100% Localhost
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Bound to 127.0.0.1:4444
+                  Default host 127.0.0.1
                 </div>
               </div>
             </div>

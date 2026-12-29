@@ -27,7 +27,7 @@ export default function Protocols({ onToast }: ProtocolsProps) {
     },
     {
       name: 'MySQL & MariaDB',
-      protocol: 'mysql:// / mysql2://',
+      protocol: 'mysql:// / mariadb://',
       example: 'mysql://admin:password@localhost:3306/ecommerce_db',
       badge: 'Binary Stream',
       color: 'text-rose-300 border-rose-500/40 bg-rose-500/10',
@@ -35,7 +35,7 @@ export default function Protocols({ onToast }: ProtocolsProps) {
     {
       name: 'SQLite 3 (Embedded)',
       protocol: 'sqlite: / sqlite3:',
-      example: 'sqlite://./data/application.sqlite3',
+      example: 'sqlite:./data/application.sqlite3',
       badge: 'Zero Server',
       color: 'text-rose-300 border-rose-500/40 bg-rose-500/10',
     },
@@ -55,8 +55,13 @@ export default function Protocols({ onToast }: ProtocolsProps) {
     },
   ];
 
-  const handleCopy = (str: string, idx: number) => {
-    navigator.clipboard.writeText(str);
+  const handleCopy = async (str: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(str);
+    } catch {
+      onToast?.('Clipboard unavailable. Copy the text manually.');
+      return;
+    }
     setCopiedIdx(idx);
     onToast(`Copied connection string example!`);
     setTimeout(() => setCopiedIdx(null), 2000);

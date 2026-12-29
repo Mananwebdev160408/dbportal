@@ -43,7 +43,13 @@ interface ContainerConfig {
   env: EnvVar[];
   command: string;
   tty: boolean;
+  stdinOpen?: boolean;
 }
+
+const fullImageName = (config: ContainerConfig) =>
+  config.imageName.includes("@")
+    ? config.imageName
+    : config.imageName + ":" + (config.selectedTag || "latest");
 
 interface DockerRunnerViewProps {
   onRefreshSidebar: () => void;
@@ -346,7 +352,7 @@ export default function DockerRunnerView({
       if (!c.imageName) return;
       const serviceName =
         c.containerName || c.imageName.split("/").pop() || "service";
-      const fullImage = `${c.imageName}:${c.selectedTag || "latest"}`;
+      const fullImage = fullImageName(c);
 
       yaml += `  ${serviceName.replace(/[^a-zA-Z0-9_-]/g, "_")}:\n`;
       yaml += `    image: ${fullImage}\n`;
@@ -358,6 +364,8 @@ export default function DockerRunnerView({
       }
       if (c.tty) {
         yaml += `    tty: true\n`;
+      }
+      if (c.stdinOpen ?? c.tty) {
         yaml += `    stdin_open: true\n`;
       }
       if (c.ports.length > 0) {
@@ -422,10 +430,13 @@ export default function DockerRunnerView({
               searchResults: [],
               isSearching: false,
               showSearchDropdown: false,
-              tags: [],
+              tags: currentService.selectedTag
+                ? [currentService.selectedTag]
+                : [],
               isLoadingTags: false,
-              imageName: currentService.imageName || "",
-              selectedTag: "",
+              imageName: currentService.imageName,
+              selectedTag: currentService.selectedTag || "",
+              stdinOpen: currentService.stdinOpen,
               containerName: currentService.containerName || "",
               ports: currentService.ports || [],
               volumes: currentService.volumes || [],
@@ -434,7 +445,12 @@ export default function DockerRunnerView({
               tty: currentService.tty || false,
             });
           }
-          currentService = { ports: [], env: [], volumes: [] };
+          currentService = {
+            ports: [],
+            env: [],
+            volumes: [],
+            stdinOpen: false,
+          };
           inPorts = false;
           inEnv = false;
           inVolumes = false;
@@ -447,7 +463,14 @@ export default function DockerRunnerView({
 
         if (indent === 4) {
           if (t.startsWith("image:")) {
-            currentService.imageName = t.replace("image:", "").trim();
+            const ref = t
+              .slice(6)
+              .trim()
+              .replace(/^["']|["']$/g, "");
+            const colon = ref.lastIndexOf(":");
+            const tagged = !ref.includes("@") && colon > ref.lastIndexOf("/");
+            currentService.imageName = tagged ? ref.slice(0, colon) : ref;
+            currentService.selectedTag = tagged ? ref.slice(colon + 1) : "";
             inPorts = false;
             inEnv = false;
             inVolumes = false;
@@ -463,6 +486,11 @@ export default function DockerRunnerView({
             inPorts = false;
             inEnv = false;
             inVolumes = false;
+          } else if (t.startsWith("tty:") || t.startsWith("stdin_open:")) {
+            const enabled = t.split(":")[1].trim() === "true";
+            if (t.startsWith("tty:")) currentService.tty = enabled;
+            else currentService.stdinOpen = enabled;
+            inEnv = inPorts = inVolumes = false;
           } else if (t === "ports:") {
             inPorts = true;
             inEnv = false;
@@ -482,6 +510,16 @@ export default function DockerRunnerView({
           }
         }
 
+        if (indent === 6 && inEnv && !t.startsWith("-") && t.includes(":")) {
+          const sep = t.indexOf(":");
+          currentService.env!.push({
+            key: t.slice(0, sep).trim(),
+            value: t
+              .slice(sep + 1)
+              .trim()
+              .replace(/^["']|["']$/g, ""),
+          });
+        }
         if (indent === 6 && t.startsWith("-")) {
           const val = t
             .slice(1)
@@ -525,10 +563,11 @@ export default function DockerRunnerView({
           searchResults: [],
           isSearching: false,
           showSearchDropdown: false,
-          tags: [],
+          tags: currentService.selectedTag ? [currentService.selectedTag] : [],
           isLoadingTags: false,
-          imageName: currentService.imageName || "",
-          selectedTag: "",
+          imageName: currentService.imageName,
+          selectedTag: currentService.selectedTag || "",
+          stdinOpen: currentService.stdinOpen,
           containerName: currentService.containerName || "",
           ports: currentService.ports || [],
           volumes: currentService.volumes || [],
@@ -567,6 +606,10 @@ export default function DockerRunnerView({
     reader.readAsText(file);
   };
   const handleComposeClick = () => {
+    if (configs.some((c) => !c.imageName)) {
+      onStatusChange("Choose an image for each service first.", true);
+      return;
+    }
     const yaml = generateComposeYaml();
     setComposeYaml(yaml);
     setSaveStatus("");
@@ -633,7 +676,7 @@ export default function DockerRunnerView({
     }
 
     const payload = validConfigs.map((c) => ({
-      image: `${c.imageName}:${c.selectedTag || "latest"}`,
+      image: fullImageName(c),
       name: c.containerName || undefined,
       ports: c.ports.map((p) => ({
         host: Number(p.host || p.container),
@@ -650,6 +693,7 @@ export default function DockerRunnerView({
       })),
       command: c.command && c.command.trim() ? c.command.trim() : undefined,
       tty: c.tty || undefined,
+      stdinOpen: c.stdinOpen,
     }));
 
     setRunLogs(["[START] Running batch containers..."]);
@@ -1499,7 +1543,10 @@ export default function DockerRunnerView({
                         type="checkbox"
                         checked={config.tty || false}
                         onChange={(e) =>
-                          updateConfig(cIdx, { tty: e.target.checked })
+                          updateConfig(cIdx, {
+                            tty: e.target.checked,
+                            stdinOpen: e.target.checked,
+                          })
                         }
                         style={{
                           cursor: "pointer",

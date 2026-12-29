@@ -106,9 +106,14 @@ export default function BottomDock({ onToast }: BottomDockProps) {
     }
   };
 
-  const handleQuickCopy = (e: React.MouseEvent) => {
+  const handleQuickCopy = async (e: React.MouseEvent) => {
     e.preventDefault();
-    navigator.clipboard.writeText('npx dbportal');
+    try {
+      await navigator.clipboard.writeText('npx dbportal');
+    } catch {
+      onToast?.('Clipboard unavailable. Copy the text manually.');
+      return;
+    }
     setCopied(true);
     if (onToast) onToast('Copied "npx dbportal" to clipboard!');
     setTimeout(() => setCopied(false), 2000);

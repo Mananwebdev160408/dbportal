@@ -265,7 +265,11 @@ export default function CommonDashboardView({
         </div>
 
         <div className="quick-action-row">
-          <button type="button" onClick={() => onQueryClick(selectedDb?.id)}>
+          <button
+            type="button"
+            disabled={selectedDb?.dbType === "redis"}
+            onClick={() => onQueryClick(selectedDb?.id)}
+          >
             Open Query Console
           </button>
           <button type="button" onClick={() => onSchemaClick(selectedDb?.id)}>

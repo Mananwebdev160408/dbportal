@@ -93,24 +93,31 @@ const loadState = (dbId: string, fallbackTable: string): BuilderState => {
 const quoteIdentifier = (dbType: string, name: string): string => {
   const type = dbType.toLowerCase();
   if (type.includes("mysql") || type.includes("mariadb")) {
-    return `\`${name}\``;
+    return `\`${name.replace(/`/g, "``")}\``;
   }
   if (type.includes("mssql") || type.includes("sqlserver")) {
-    return `[${name}]`;
+    return `[${name.replace(/]/g, "]]")}]`;
   }
-  return `"${name}"`;
+  return `"${name.replace(/"/g, '""')}"`;
 };
 
-const formatValue = (value: string): string => {
-  if (value.trim() === "") return "''";
-  const numeric = Number(value);
-  if (!Number.isNaN(numeric) && value.trim() !== "") {
-    return String(numeric);
+const formatValue = (value: string, type = ""): string => {
+  if (
+    /^(?:(?:big|small|tiny|medium)?int(?:eger)?|decimal|numeric|real|double|float)\b/i.test(
+      type,
+    ) &&
+    /^[+-]?\d+(?:\.\d+)?$/.test(value.trim())
+  ) {
+    return value.trim();
   }
   return `'${value.replace(/'/g, "''")}'`;
 };
 
-const buildSql = (dbType: string, state: BuilderState): string => {
+const buildSql = (
+  dbType: string,
+  state: BuilderState,
+  columns: ColumnSchema[],
+): string => {
   if (!state.table) return "";
 
   const isMssql =
@@ -123,7 +130,12 @@ const buildSql = (dbType: string, state: BuilderState): string => {
       : "*";
 
   const topClause = isMssql ? `TOP ${state.limit} ` : "";
-  const table = quoteIdentifier(dbType, state.table);
+  const table = isMssql
+    ? state.table
+        .split(".")
+        .map((part) => quoteIdentifier(dbType, part))
+        .join(".")
+    : quoteIdentifier(dbType, state.table);
 
   let sql = `SELECT ${topClause}${columnList} FROM ${table}`;
 
@@ -134,7 +146,7 @@ const buildSql = (dbType: string, state: BuilderState): string => {
         const col = quoteIdentifier(dbType, c.column);
         const predicate = VALUELESS_OPERATORS.has(c.operator)
           ? `${col} ${c.operator}`
-          : `${col} ${c.operator} ${formatValue(c.value)}`;
+          : `${col} ${c.operator} ${formatValue(c.value, columns.find((column) => column.name === c.column)?.type)}`;
         return index === 0 ? predicate : `${c.connector} ${predicate}`;
       })
       .join(" ");
@@ -191,7 +203,10 @@ export default function SqlQueryBuilder({
     return schema?.tables.find((t) => t.name === state.table)?.columns ?? [];
   }, [schema, state.table]);
 
-  const sql = useMemo(() => buildSql(dbType, state), [dbType, state]);
+  const sql = useMemo(
+    () => buildSql(dbType, state, columnsForTable),
+    [dbType, state, columnsForTable],
+  );
 
   const setTable = (table: string) => {
     setState((prev) => ({ ...emptyState(table), limit: prev.limit }));

@@ -282,7 +282,7 @@ export class DockerService {
           ? config.command.trim().split(/\s+/)
           : undefined,
       Tty: config.tty || false,
-      OpenStdin: config.tty || false,
+      OpenStdin: config.stdinOpen ?? config.tty ?? false,
     });
 
     if (onProgress)
@@ -389,4 +389,5 @@ export interface ContainerLaunchConfig {
   env?: { key: string; value: string }[];
   command?: string;
   tty?: boolean;
+  stdinOpen?: boolean;
 }

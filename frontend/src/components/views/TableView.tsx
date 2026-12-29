@@ -251,11 +251,21 @@ export default function TableView({
 
         setColWidths((prev) => ({
           ...prev,
-          [dragState.current!.col]: newWidth,
+          [col]: newWidth,
         }));
       };
 
       const handleMouseUp = () => {
+        // A release over the header can synthesize a sort click after a drag.
+        const cancelClick = (event: MouseEvent) => event.stopPropagation();
+        window.addEventListener("click", cancelClick, {
+          capture: true,
+          once: true,
+        });
+        setTimeout(
+          () => window.removeEventListener("click", cancelClick, true),
+          0,
+        );
         dragState.current = null;
         window.removeEventListener("mousemove", handleMouseMove);
         window.removeEventListener("mouseup", handleMouseUp);
@@ -439,7 +449,7 @@ export default function TableView({
                   className={sortBy === col ? "active-sort" : ""}
                   onClick={() => onSort?.(col)}
                   style={{
-                    cursor: "pointer",
+                    cursor: onSort ? "pointer" : "default",
                     width: `${getColWidth(col)}px`,
                     minWidth: `${MIN_COL_WIDTH}px`,
                     userSelect: "none",
@@ -457,6 +467,7 @@ export default function TableView({
                   <span
                     className="col-resize-handle"
                     onMouseDown={(e) => handleMouseDown(e, col)}
+                    onClick={(e) => e.stopPropagation()}
                     title="Drag to resize"
                   />
                 </th>

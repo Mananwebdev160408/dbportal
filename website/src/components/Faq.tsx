@@ -13,15 +13,15 @@ export default function Faq() {
     },
     {
       q: 'Is dbportal really read-only safe?',
-      a: 'Yes. dbportal strictly enforces read-only connection parameters on PostgreSQL, Mongo, MySQL, and SQLite drivers, as well as enforcing read-only query safety checks to eliminate accidental mutations.',
+      a: 'The query console checks SQL for writes by default. Use a read-only database account to enforce permissions. The --write flag enables SQL writes.',
     },
     {
       q: 'Does dbportal send any telemetry or cloud analytics?',
-      a: 'Zero. dbportal operates completely air-gapped on 127.0.0.1:4444. No data, credentials, metrics, or telemetry ever leaves your localhost environment.',
+      a: 'The dashboard defaults to 127.0.0.1 and an automatically assigned port. It connects to the databases you configure. Docker searches and image pulls can contact external registries.',
     },
     {
-      q: 'How does dbportal find my database connections?',
-      a: 'When executed inside a project folder, dbportal auto-parses your local .env file looking for standard DATABASE_URL, MONGO_URI, MYSQL_URL, and REDIS_URL environment variables.',
+      q: 'Can I use another environment file?',
+      a: 'Run npx dbportal --env .env.local to load DATABASE_URL and numbered connection variables from a different file.',
     },
     {
       q: 'Can I manage local Docker containers with dbportal?',

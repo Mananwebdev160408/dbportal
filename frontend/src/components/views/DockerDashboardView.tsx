@@ -83,6 +83,7 @@ export default function DockerDashboardView({
 
   useEffect(() => {
     setStats(null);
+    if (!container) return;
     setLogs("Loading logs...");
     setIsTty(false);
     fetchLogs();
@@ -97,7 +98,7 @@ export default function DockerDashboardView({
       clearInterval(statsInterval);
       clearInterval(logsInterval);
     };
-  }, [containerId]);
+  }, [containerId, container?.state]);
 
   useEffect(() => {
     if (logsEndRef.current) {
@@ -136,7 +137,7 @@ export default function DockerDashboardView({
       const data = await res.json();
       if (res.ok) {
         onStatusChange(
-          `Container ${container.name} ${action === "delete" ? "deleted" : action + "ed"} successfully!`,
+          `Container ${container.name} ${action === "delete" ? "deleted" : action === "stop" ? "stopped" : action + "ed"} successfully!`,
           false,
         );
         if (action === "delete" && onDeleted) {

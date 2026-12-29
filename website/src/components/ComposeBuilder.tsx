@@ -48,6 +48,8 @@ export default function ComposeBuilder({ onToast }: ComposeBuilderProps) {
 
   const curr = presets[selectedPreset];
 
+  const validPort = !port || (/^\d+$/.test(port) && Number(port) >= 1 && Number(port) <= 65535);
+
   const generateComposeYml = () => {
     let envString = '';
     if (curr.env.length > 0) {
@@ -65,9 +67,14 @@ services:
 ${envString}    restart: unless-stopped`;
   };
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     const yml = generateComposeYml();
-    navigator.clipboard.writeText(yml);
+    try {
+      await navigator.clipboard.writeText(yml);
+    } catch {
+      onToast?.('Clipboard unavailable. Copy the text manually.');
+      return;
+    }
     setCopied(true);
     onToast('Exported clean docker-compose.yml!');
     setTimeout(() => setCopied(false), 2000);
@@ -98,6 +105,7 @@ ${envString}    restart: unless-stopped`;
                   <button
                     key={key}
                     onClick={() => {
+                      setCopied(false);
                       setSelectedPreset(key);
                       setPort(presets[key].defaultPort);
                     }}
@@ -125,7 +133,7 @@ ${envString}    restart: unless-stopped`;
               <input
                 type="number"
                 value={port}
-                onChange={(e) => setPort(e.target.value)}
+                onChange={(e) => { setCopied(false); setPort(e.target.value); }}
                 placeholder={curr.defaultPort}
                 className="w-full bg-[#080a11]/20 border border-[#1e2638]/60 rounded-lg px-4 py-2.5 text-xs text-white focus:outline-none focus:border-rose-500/50 font-mono"
               />
@@ -152,16 +160,17 @@ ${envString}    restart: unless-stopped`;
                   <IconCode className="w-5 h-5 text-rose-400" stroke={1.8} /> docker-compose.yml
                 </span>
 
-                <span className="text-rose-400 text-[10px] font-bold">VALID YML</span>
+                <span className="text-rose-400 text-[10px] font-bold">{validPort ? 'YAML' : 'CHECK PORT'}</span>
               </div>
               <pre className="text-xs text-rose-300 bg-[#0e121e]/20 p-4 rounded-lg border border-[#1e2638]/50 overflow-x-auto whitespace-pre font-mono leading-relaxed select-all">
-                {generateComposeYml()}
+                {validPort ? generateComposeYml() : 'Enter a host port from 1 to 65535.'}
               </pre>
             </div>
 
             <div className="pt-4 border-t border-[#1e2638] space-y-3 font-sans">
               <button
                 onClick={handleCopy}
+                disabled={!validPort}
                 className="w-full py-3 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs tracking-wide transition flex items-center justify-center gap-2 shadow-lg shadow-rose-500/20"
               >
                 {copied ? <IconCheck className="w-4 h-4 text-white" stroke={2} /> : <IconCopy className="w-4 h-4 text-white" stroke={2} />}

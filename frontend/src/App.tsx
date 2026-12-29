@@ -836,40 +836,48 @@ export default function App() {
           hasNextPage={hasNextPage}
           isLoadingMore={loadingMore}
           onLoadMore={loadMoreRows}
-          onSort={(field) => {
-            const nextOrder =
-              sortBy === field && sortOrder === "asc" ? "desc" : "asc";
+          onSort={
+            dbType === "redis"
+              ? undefined
+              : (field) => {
+                  const nextOrder =
+                    sortBy === field && sortOrder === "asc" ? "desc" : "asc";
 
-            setSortBy(field);
-            setSortOrder(nextOrder);
-            setPage(0);
-            setData([]);
+                  setSortBy(field);
+                  setSortOrder(nextOrder);
+                  setPage(0);
+                  setData([]);
 
-            loadTable(
-              currentTable,
-              activeDbId,
-              field,
-              nextOrder,
-              filters,
-              0,
-              "replace",
-            );
-          }}
-          onFilterChange={(newFilters) => {
-            setFilters(newFilters);
-            setPage(0);
-            setData([]);
+                  loadTable(
+                    currentTable,
+                    activeDbId,
+                    field,
+                    nextOrder,
+                    filters,
+                    0,
+                    "replace",
+                  );
+                }
+          }
+          onFilterChange={
+            dbType === "redis"
+              ? undefined
+              : (newFilters) => {
+                  setFilters(newFilters);
+                  setPage(0);
+                  setData([]);
 
-            loadTable(
-              currentTable,
-              activeDbId,
-              sortBy,
-              sortOrder,
-              newFilters,
-              0,
-              "replace",
-            );
-          }}
+                  loadTable(
+                    currentTable,
+                    activeDbId,
+                    sortBy,
+                    sortOrder,
+                    newFilters,
+                    0,
+                    "replace",
+                  );
+                }
+          }
         />
       );
     }
@@ -985,9 +993,15 @@ export default function App() {
                   onStatusChange={showStatus}
                 />
               ) : selectedContainerId === "__images__" ? (
-                <DockerImagesView onStatusChange={showStatus} />
+                <DockerImagesView
+                  key={dockerRefreshKey}
+                  onStatusChange={showStatus}
+                />
               ) : selectedContainerId === "__volumes__" ? (
-                <DockerVolumesView onStatusChange={showStatus} />
+                <DockerVolumesView
+                  key={dockerRefreshKey}
+                  onStatusChange={showStatus}
+                />
               ) : (
                 <DockerDashboardView
                   key={dockerRefreshKey}

@@ -168,6 +168,8 @@ export default function DockerSidebar({
         body: JSON.stringify({ ids: selectedRunning, action: "stop" }),
       });
       const data = await res.json();
+      if (!res.ok || !Array.isArray(data.results))
+        throw new Error(data.error || "Invalid bulk response");
       const failed =
         (data.results as { success: boolean }[])?.filter((r) => !r.success)
           .length ?? 0;
@@ -204,6 +206,8 @@ export default function DockerSidebar({
         body: JSON.stringify({ ids: selectedStopped, action: "delete" }),
       });
       const data = await res.json();
+      if (!res.ok || !Array.isArray(data.results))
+        throw new Error(data.error || "Invalid bulk response");
       const failed =
         (data.results as { success: boolean }[])?.filter((r) => !r.success)
           .length ?? 0;

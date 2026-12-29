@@ -29,12 +29,12 @@ export default function Security() {
             </div>
             <h3 className="text-lg font-bold text-white mb-2 font-sans">Localhost Binding Only (127.0.0.1)</h3>
             <p className="text-slate-400 text-xs leading-relaxed font-sans max-w-xl">
-              dbportal binds strictly to your loopback address 127.0.0.1:4444. It is never exposed over public networks, external interfaces, or remote IP addresses.
+              dbportal defaults to the loopback address 127.0.0.1 and an automatically selected port. The --host flag can change the listening address.
             </p>
           </div>
           <div className="text-[10px] font-mono text-rose-300 mt-4 bg-[#080a11]/40 border border-[#1e2638]/40 p-2.5 rounded-lg inline-flex items-center gap-2 self-start">
             <span className="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
-            <span>Local bound socket active: 127.0.0.1:4444</span>
+            <span>Default host 127.0.0.1</span>
           </div>
         </div>
 

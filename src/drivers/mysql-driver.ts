@@ -44,7 +44,7 @@ export class MySqlDriver implements DatabaseDriver {
   async getTables(): Promise<string[]> {
     const connection = await this.getConnection();
     const [rows] = await connection.execute<Array<{ table_name: string }>>(
-      `SELECT table_name
+      `SELECT TABLE_NAME AS table_name
        FROM information_schema.tables
        WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
        ORDER BY table_name ASC`,
@@ -101,7 +101,8 @@ export class MySqlDriver implements DatabaseDriver {
     }
 
     sql += ` LIMIT ? OFFSET ?`;
-    params.push(safeLimit, safeOffset);
+    // mysql2 encodes JS numbers as DOUBLE, rejected by MySQL 8.4 for LIMIT.
+    params.push(String(Math.trunc(safeLimit)), String(Math.trunc(safeOffset)));
 
     const connection = await this.getConnection();
     const [rows] = await connection.execute<Record<string, unknown>[]>(
@@ -124,7 +125,8 @@ export class MySqlDriver implements DatabaseDriver {
         column_key: string | null;
       }>
     >(
-      `SELECT table_name, column_name, data_type, is_nullable, column_key
+      `SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name,
+              DATA_TYPE AS data_type, IS_NULLABLE AS is_nullable, COLUMN_KEY AS column_key
        FROM information_schema.columns
        WHERE table_schema = DATABASE()
        ORDER BY table_name, ordinal_position`,
@@ -138,7 +140,9 @@ export class MySqlDriver implements DatabaseDriver {
         referenced_column_name: string;
       }>
     >(
-      `SELECT table_name, column_name, referenced_table_name, referenced_column_name
+      `SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name,
+              REFERENCED_TABLE_NAME AS referenced_table_name,
+              REFERENCED_COLUMN_NAME AS referenced_column_name
        FROM information_schema.key_column_usage
        WHERE table_schema = DATABASE()
          AND referenced_table_name IS NOT NULL`,

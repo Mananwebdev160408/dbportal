@@ -102,6 +102,8 @@ export default function DockerVolumesView({
         body: JSON.stringify({ names }),
       });
       const data = await res.json();
+      if (!res.ok || !Array.isArray(data.results))
+        throw new Error(data.error || "Invalid bulk response");
       const failed =
         (data.results as { success: boolean }[])?.filter((r) => !r.success)
           .length ?? 0;
