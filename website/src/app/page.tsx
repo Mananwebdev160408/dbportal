@@ -10,6 +10,7 @@ import BottomDock from '@/components/BottomDock';
 import ScrollConvergingBackground from '@/components/ScrollConvergingBackground';
 import CursorGlowAndScrollProgress from '@/components/CursorGlowAndScrollProgress';
 import InitialPreloader from '@/components/InitialPreloader';
+import ScrollToTop from '@/components/ScrollToTop';
 
 // Dynamic Lazy-Loaded Heavy Interactive Components
 const Simulator = dynamic(() => import('@/components/Simulator'), {
@@ -114,6 +115,9 @@ export default function Home() {
 
       {/* 7. Bottom Navigation Command Dock */}
       <BottomDock onToast={addToast} />
+
+      {/* 8. Floating Scroll-to-Top Button */}
+      <ScrollToTop />
     </div>
   );
 }
